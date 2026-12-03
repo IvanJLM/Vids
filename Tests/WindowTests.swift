@@ -94,6 +94,24 @@ final class WindowTests: XCTestCase {
             controller?.close()
             controller = nil
             await wait(0.1)
+            if freedController != nil || freedWindow != nil {
+                var notes: [String] = []
+                let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
+                notes.append("session=\(session)")
+                notes.append("screens=\(NSScreen.screens.map { "\($0.frame)" })")
+                notes.append("active=\(NSApp.isActive) windows=\(NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible)" })")
+                for step in 1...30 {
+                    await wait(0.1)
+                    if freedController == nil && freedWindow == nil { notes.append("freed after \(step) more waits"); break }
+                }
+                if let w = freedWindow {
+                    notes.append("window rc=\(CFGetRetainCount(w)) visible=\(w.isVisible) inAppWindows=\(NSApp.windows.contains(w)) occlusion=\(w.occlusionState.rawValue) delegate=\(String(describing: w.delegate)) wc=\(String(describing: w.windowController)) content=\(String(describing: w.contentView)) subviews=\(w.contentView?.subviews.count ?? -1)")
+                }
+                if let c = freedController {
+                    notes.append("controller rc=\(CFGetRetainCount(c)) item=\(String(describing: c.player.currentItem)) rate=\(c.player.rate) status=\(c.player.timeControlStatus.rawValue)")
+                }
+                XCTFail("round \(round): controller=\(freedController != nil) window=\(freedWindow != nil) | " + notes.joined(separator: " | "))
+            }
             XCTAssertNil(freedController, "controller \(round) freed")
             XCTAssertNil(freedWindow, "window \(round) freed")
         }
