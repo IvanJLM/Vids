@@ -7,12 +7,16 @@ import XCTest
 /// binary fixtures.
 enum Fixtures {
     /// Gives the player windows empty settings of their own, so the tests
-    /// neither read nor change yours.
+    /// neither read nor change yours. They are kept in the test's own folder:
+    /// a suite named after a path has its file there, while one with a plain
+    /// name leaves a .plist in ~/Library/Preferences that nothing removes.
     @MainActor
-    static func emptySettings() {
-        let suite = "com.ivanjlm.vids.tests"
-        UserDefaults.standard.removePersistentDomain(forName: suite)
-        PlayerWindowController.defaults = UserDefaults(suiteName: suite)!
+    static func emptySettings(_ test: XCTestCase) throws {
+        let suite = try folder(test).appendingPathComponent("settings").path
+        PlayerWindowController.defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        // Runs before the folder is deleted (the last block added goes first):
+        // an emptied suite is not written back once its folder is gone.
+        test.addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
     }
 
     static func folder(_ test: XCTestCase) throws -> URL {
