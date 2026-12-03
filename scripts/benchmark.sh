@@ -10,6 +10,7 @@ VIDEO="${1:?Usage: $0 /path/to/video [--compare]}"
 [[ -f "$VIDEO" ]] || { echo "No such video: $VIDEO"; exit 1; }
 VIDEO="${VIDEO:A}"  # absolute, since the script changes directory
 cd "$(dirname "$0")/.."
+source scripts/private-temp.sh  # nothing stays in the Mac's temporary folders
 WARMUP=8
 SAMPLES=10
 
