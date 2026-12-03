@@ -9,7 +9,7 @@ import XCTest
 final class WindowTests: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
-        Fixtures.emptySettings()
+        try Fixtures.emptySettings(self)
     }
 
     private func openWindow(_ url: URL, cascadeFrom other: NSWindow? = nil) async -> PlayerWindowController {

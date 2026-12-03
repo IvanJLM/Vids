@@ -45,7 +45,7 @@ Los scripts que compilan cargan `scripts/private-temp.sh` (el mismo fichero en t
 - Los tipos que abre están en `Info.plist`, todos como visor: MPEG-4, QuickTime, M4V, AVI, MPEG, MPEG-2 (vídeo y TS), 3GP, 3G2 y DV. No declara el tipo genérico de película, así que MKV, WebM y WMV siguen abriéndose en la app que ya tuvieran. El README descarta incluir FFmpeg para reproducirlos.
 - No pide ningún permiso de macOS: no tiene sandbox, ni fichero de entitlements, ni descripciones de uso en `Info.plist`.
 - No guarda datos propios. Sus preferencias están en el dominio `com.ivanjlm.vids`: `AskedToBecomeDefault` (ya ofreció ser la app predeterminada), `Volume` y `WindowFrame` (sitio y tamaño de la última ventana). No tiene ventana de ajustes.
-- Las pruebas se ejecutan dentro de la propia app: `AppDelegate` lo detecta por `XCTestConfigurationFilePath`. Usan ajustes propios en el dominio `com.ivanjlm.vids.tests` (`Fixtures.emptySettings`), para no leer ni cambiar el volumen ni la ventana de la persona.
+- Las pruebas se ejecutan dentro de la propia app: `AppDelegate` lo detecta por `XCTestConfigurationFilePath`. Usan ajustes propios (`Fixtures.emptySettings`), para no leer ni cambiar el volumen ni la ventana de la persona. Esos ajustes van en un fichero dentro de la carpeta de la propia prueba, que se borra al acabar: una suite de `UserDefaults` con un nombre a secas (`UserDefaults(suiteName: "algo.tests")`) deja un `.plist` en `~/Library/Preferences` que nadie quita, así que en las pruebas la suite se nombra siempre con una ruta.
 
 ## Trampas
 
