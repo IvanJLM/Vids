@@ -6,7 +6,7 @@ Reproductor de vídeo mínimo y nativo para Mac con Apple Silicon, escrito desde
 
 Hacen falta Xcode 26 o posterior y XcodeGen (`brew install xcodegen`). El proyecto de Xcode no está en el repositorio: cada script lo genera con `xcodegen generate` a partir de `project.yml`. Hay un solo esquema, `Vids`, con los destinos `Vids` y `VidsTests`.
 
-- `./scripts/test.sh`: genera el proyecto y lanza las pruebas unitarias sobre una compilación Debug (datos derivados en `build/Test`).
+- `./scripts/test.sh`: genera el proyecto y lanza las pruebas unitarias sobre una compilación Debug (datos derivados en `build/Test`). El registro entero queda en `build/Test/test.log` y, si algo falla, se ve qué prueba y por qué (también en la CI). Admite opciones de `xcodebuild`: `./scripts/test.sh -only-testing:VidsTests/WindowTests`.
 - `./scripts/install.sh`: compila en Release en `build/DD`, firma, cierra el Vids que esté abierto, sustituye `/Applications/Vids.app`, la registra con `lsregister` y la abre con `--make-default` para pedir a macOS que sea la app predeterminada de MP4, MOV, M4V, AVI, TS, MPEG y 3GP. macOS pide confirmar cada formato en su propio diálogo. Con `--no-default` se salta ese último paso.
 - `./scripts/package.sh`: la misma compilación y firma, comprueba la firma y deja `dist/Vids-<versión>.zip` para llevarlo a otro Mac.
 - `./scripts/benchmark.sh /ruta/al/vídeo [--compare]`: compila una copia Release en `build/Bench`, reproduce el vídeo con ella y da memoria, CPU, impacto energético, despertares e hilos. Con `--compare` mide también IINA si está instalado. Antes de medir cierra cualquier Vids que esté abierto.
@@ -46,6 +46,7 @@ Los scripts que compilan cargan `scripts/private-temp.sh` (el mismo fichero en t
 - No pide ningún permiso de macOS: no tiene sandbox, ni fichero de entitlements, ni descripciones de uso en `Info.plist`.
 - No guarda datos propios. Sus preferencias están en el dominio `com.ivanjlm.vids`: `AskedToBecomeDefault` (ya ofreció ser la app predeterminada), `Volume` y `WindowFrame` (sitio y tamaño de la última ventana). No tiene ventana de ajustes.
 - Las pruebas se ejecutan dentro de la propia app: `AppDelegate` lo detecta por `XCTestConfigurationFilePath`. Usan ajustes propios (`Fixtures.emptySettings`), para no leer ni cambiar el volumen ni la ventana de la persona. Esos ajustes van en un fichero dentro de la carpeta de la propia prueba, que se borra al acabar: una suite de `UserDefaults` con un nombre a secas (`UserDefaults(suiteName: "algo.tests")`) deja un `.plist` en `~/Library/Preferences` que nadie quita, así que en las pruebas la suite se nombra siempre con una ruta.
+- Una prueba que compruebe que algo de AppKit se libera (`testClosingAWindowFreesIt`) no puede ser `async` y mete cada caso en su `autoreleasepool`: AppKit deja la ventana que ya se ha dibujado en el pool del evento en curso y la suelta con el evento siguiente. En la app eso es un clic después; en una prueba `async` el pool es el de toda la prueba y la ventana sobrevive a cualquier espera. La prueba antigua pasaba solo cuando la ventana se cerraba antes de dibujarse, y en la CI de GitHub, más lenta, fallaba la mitad de las veces (diciembre de 2026).
 
 ## Trampas
 

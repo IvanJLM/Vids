@@ -83,20 +83,54 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(view.controlsStyle, .floating, "paused: controls back")
     }
 
-    func testClosingAWindowFreesIt() async throws {
-        let url = try await Fixtures.video(in: try Fixtures.folder(self))
-        for round in 0..<3 {
+    /// Not `async`, and each window lives inside an autorelease pool of its
+    /// own. AppKit keeps a window that has been drawn in the pool of the event
+    /// being handled, and frees it with the next event: in an app that is one
+    /// click later, but in an `async` test the pool is the one around the
+    /// whole test, so the window outlived any wait. It passed only when the
+    /// window closed before its first drawing, which a slow Mac (GitHub's)
+    /// lost half of the time. Here the window is drawn first, as in real use.
+    func testClosingAWindowFreesIt() throws {
+        let url = try makeVideo()
+        for round in 1...5 {
             weak var freedController: PlayerWindowController?
             weak var freedWindow: NSWindow?
-            var controller: PlayerWindowController? = await openWindow(url)
-            freedController = controller
-            freedWindow = controller?.window
-            controller?.close()
-            controller = nil
-            await wait(0.1)
-            XCTAssertNil(freedController, "controller \(round) freed")
-            XCTAssertNil(freedWindow, "window \(round) freed")
+            autoreleasepool {
+                let controller = PlayerWindowController(cascadeFrom: nil)
+                freedController = controller
+                freedWindow = controller.window
+                let done = expectation(description: "loaded")
+                controller.onReady = { _ in done.fulfill() }
+                controller.onFailure = { _, _, _ in done.fulfill() }
+                controller.open(url)
+                wait(for: [done], timeout: 10)
+                spin(0.5)  // on screen and playing, controls and all
+                controller.close()
+                spin(0.1)
+            }
+            XCTAssertNil(freedController, "round \(round): the controller outlives its window")
+            XCTAssertNil(freedWindow, "round \(round): the window is still in memory")
         }
+    }
+
+    /// `Fixtures.video` for a test that is not `async`.
+    private func makeVideo() throws -> URL {
+        let folder = try Fixtures.folder(self)
+        let made = expectation(description: "video")
+        var result: Result<URL, Error>?
+        Task {
+            do { result = .success(try await Fixtures.video(in: folder)) } catch { result = .failure(error) }
+            made.fulfill()
+        }
+        wait(for: [made], timeout: 10)
+        return try XCTUnwrap(result).get()
+    }
+
+    /// Lets the app run for `seconds` (the `wait` of a test that is not `async`).
+    private func spin(_ seconds: Double) {
+        let idle = expectation(description: "spin")
+        idle.isInverted = true
+        wait(for: [idle], timeout: seconds)
     }
 
     func testVideosOpenedTogetherDoNotStack() async throws {
