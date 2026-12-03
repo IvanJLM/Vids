@@ -13,7 +13,7 @@ if xcodebuild -project Vids.xcodeproj -scheme Vids -configuration Debug -destina
      -derivedDataPath build/Test test > "$log" 2>&1; then
   grep -E 'Executed [0-9]+ tests' "$log" | tail -1 | sed 's/^[[:space:]]*//'
 else
-  grep -E ': error: |^Failing tests:|^\t[A-Za-z]+Tests\.|\*\* TEST' "$log" | sort -u
+  sed -n '/: error: /,/Test Case .* failed/p' "$log" | cut -c1-1500
   echo "Full log: $log"
   exit 1
 fi
