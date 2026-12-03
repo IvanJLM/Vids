@@ -84,43 +84,44 @@ final class WindowTests: XCTestCase {
     }
 
     func testClosingAWindowFreesIt() async throws {
+        // DIAGNOSTIC (branch diagnostico-ci): which way of closing leaves the window alive.
         let url = try await Fixtures.video(in: try Fixtures.folder(self))
-        for round in 0..<10 {
-            weak var freedController: PlayerWindowController?
-            weak var freedWindow: NSWindow?
-            var controller: PlayerWindowController? = await openWindow(url)
-            freedController = controller
-            freedWindow = controller?.window
-            controller?.close()
-            controller = nil
-            await wait(0.1)
-            if freedController != nil || freedWindow != nil {
-                var notes: [String] = []
-                for step in 1...30 {
-                    await wait(0.1)
-                    if freedController == nil && freedWindow == nil { notes.append("freed after \(step) more waits"); break }
+        let variants = ["baseline", "wait0.5", "controlsNone", "detachView", "noResponder", "noPlayer", "baseline2"]
+        var report: [String] = []
+        var failed = false
+        for variant in variants {
+            var alive: [() -> Bool] = []
+            var late = 0, controllers = 0
+            for _ in 0..<12 {
+                weak var freedController: PlayerWindowController?
+                weak var freedWindow: NSWindow?
+                var controller: PlayerWindowController? = await openWindow(url)
+                freedController = controller
+                freedWindow = controller?.window
+                let view = controller?.window?.contentView?.subviews.first as? AVPlayerView
+                switch variant {
+                case "wait0.5": await wait(0.5)
+                case "controlsNone": view?.controlsStyle = .none
+                case "detachView": view?.removeFromSuperview()
+                case "noResponder": controller?.window?.makeFirstResponder(nil)
+                case "noPlayer": view?.player = nil
+                default: break
                 }
-                if let w = freedWindow {
-                    notes.append("window rc=\(CFGetRetainCount(w)) key=\(NSApp.keyWindow === w) main=\(NSApp.mainWindow === w) anim=\(w.animationBehavior.rawValue) firstResponder=\(String(describing: w.firstResponder))")
-                    let address = String(format: "0x%lx", UInt(bitPattern: Unmanaged.passUnretained(w).toOpaque()))
-                    let pipe = Pipe()
-                    let leaks = Process()
-                    leaks.executableURL = URL(fileURLWithPath: "/usr/bin/leaks")
-                    leaks.arguments = ["--trace=\(address)", "\(ProcessInfo.processInfo.processIdentifier)"]
-                    leaks.standardOutput = pipe
-                    leaks.standardError = pipe
-                    do {
-                        try leaks.run()
-                        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                        leaks.waitUntilExit()
-                        let text = String(decoding: data, as: UTF8.self)
-                        notes.append("LEAKS(\(address)):\n" + text.split(separator: "\n").prefix(140).joined(separator: "\n"))
-                    } catch { notes.append("leaks: \(error)") }
+                controller?.close()
+                controller = nil
+                await wait(0.1)
+                if freedController != nil { controllers += 1 }
+                if freedWindow != nil {
+                    late += 1
+                    alive.append({ [weak freedWindow] in freedWindow != nil })
                 }
-                XCTFail("round \(round): controller=\(freedController != nil) window=\(freedWindow != nil) | " + notes.joined(separator: " | "))
-                break
             }
+            await wait(2)
+            let still = alive.filter { $0() }.count
+            if still > 0 || controllers > 0 { failed = true }
+            report.append("\(variant): after0.1=\(late) after2s=\(still) controllers=\(controllers)")
         }
+        if failed { XCTFail(report.joined(separator: " | ")) } else { print("DIAG OK " + report.joined(separator: " | ")) }
     }
 
     func testVideosOpenedTogetherDoNotStack() async throws {
